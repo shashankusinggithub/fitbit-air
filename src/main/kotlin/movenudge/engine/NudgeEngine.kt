@@ -86,16 +86,16 @@ object NudgeEngine {
         events: List<Event>,
         state: State,
     ): Outcome {
-        val walkEnd = latestResetWalkEnd(snapshot.steps, settings)
-        val previousStart = state.sittingStreakStart ?: now
-        val newStreak = walkEnd != null && walkEnd > previousStart
-        val streakStart = if (newStreak) walkEnd!! else previousStart
+        val steps = snapshot.steps.distinct().sortedBy { it.start }
+        val walkEnd = latestResetWalkEnd(steps, settings)?.let { minOf(it, now) }
+        val previousStart = state.sittingStreakStart
+        val newStreak = walkEnd != null && (previousStart == null || walkEnd > previousStart)
+        val streakStart = if (newStreak && walkEnd != null) walkEnd else previousStart ?: now
         val nudgesInStreak = if (newStreak) 0 else state.nudgesInStreak
-        val sittingFor = java.time.Duration.between(streakStart, now).toKotlinDuration()
-        val recentSteps = snapshot.steps
-            .filter { it.end > now.minusSeconds(settings.sittingThreshold.inWholeSeconds) }
-            .sumOf { it.count }
-        val sitting = sittingFor >= settings.sittingThreshold && recentSteps < settings.sittingStepLimit
+
+        val sittingFor = (now - streakStart)
+        val sitting = sittingFor >= settings.sittingThreshold &&
+            stepsWithin(steps, now - settings.sittingThreshold) < settings.sittingStepLimit
         val decisions = if (sitting && nudgesInStreak == 0) {
             listOf(Decision.PostSittingNudge(sittingFor))
         } else {
@@ -107,23 +107,35 @@ object NudgeEngine {
             newState = state.copy(
                 sittingStreakStart = streakStart,
                 nudgesInStreak = nudgesInStreak + decisions.size,
+                lastNudgeAt = if (decisions.isEmpty()) state.lastNudgeAt else now,
             ),
         )
     }
 
-    /** End of the latest reset walk: [Settings.resetWalkSteps] steps within [Settings.resetWalkWindow]. */
+    /**
+     * End of the latest reset walk: [Settings.resetWalkSteps] steps in step records that start
+     * within one [Settings.resetWalkWindow]. [steps] must be sorted by start.
+     */
     private fun latestResetWalkEnd(steps: List<StepMinute>, settings: Settings): Instant? {
-        val sorted = steps.sortedBy { it.start }
-        val window = settings.resetWalkWindow.inWholeSeconds
         var latest: Instant? = null
-        for ((i, first) in sorted.withIndex()) {
-            val windowEnd = first.start.plusSeconds(window)
-            val inWindow = sorted.subList(i, sorted.size).takeWhile { it.end <= windowEnd }
+        for ((i, first) in steps.withIndex()) {
+            val windowEnd = first.start + settings.resetWalkWindow
+            val inWindow = steps.subList(i, steps.size).takeWhile { it.start < windowEnd }
             if (inWindow.sumOf { it.count } >= settings.resetWalkSteps) {
-                val end = inWindow.last().end
+                val end = inWindow.maxOf { it.end }
                 if (latest == null || end > latest) latest = end
             }
         }
         return latest
     }
+
+    private fun stepsWithin(steps: List<StepMinute>, since: Instant): Int =
+        steps.filter { it.end > since }.sumOf { it.count }
+
+    private operator fun Instant.minus(other: Instant): Duration =
+        java.time.Duration.between(other, this).toKotlinDuration()
+
+    private operator fun Instant.plus(d: Duration): Instant = plusSeconds(d.inWholeSeconds)
+
+    private operator fun Instant.minus(d: Duration): Instant = minusSeconds(d.inWholeSeconds)
 }
