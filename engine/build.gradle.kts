@@ -3,8 +3,17 @@ plugins {
     kotlin("plugin.serialization")
 }
 
+// Built from example/android (see its settings.gradle.kts) and compiled
+// into the app, so it targets the app's Java 17.
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
 kotlin {
-    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }
 
 dependencies {

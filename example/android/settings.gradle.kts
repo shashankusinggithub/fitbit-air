@@ -21,6 +21,9 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.1.0" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    // Move Nudge: the plain-Kotlin engine module.
+    id("org.jetbrains.kotlin.jvm") version "2.4.0" apply false
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.0" apply false
 }
 
 include(":app")
@@ -29,3 +32,7 @@ include(":app")
 // Flutter out of it and to run its tests once.
 include(":fitbit_air_core")
 project(":fitbit_air_core").projectDir = file("../../android/core")
+
+// Move Nudge: the sitting-nudge engine (NudgeEngine, HealthSource), plain Kotlin.
+include(":engine")
+project(":engine").projectDir = file("../../engine")
