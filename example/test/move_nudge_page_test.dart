@@ -8,9 +8,18 @@ void main() {
   const channel = MethodChannel('move_nudge');
   late List<String> calls;
   late Map<String, Object?> status;
+  late Map<String, int> settings;
+  Map<Object?, Object?>? saved;
 
   setUp(() {
     calls = [];
+    saved = null;
+    settings = {
+      'sittingThresholdMinutes': 45,
+      'sittingStepLimit': 100,
+      'resetWalkSteps': 250,
+      'resetWalkWindowMinutes': 5,
+    };
     status = {
       'running': false,
       'status': 'Sitting 12 min',
@@ -22,6 +31,17 @@ void main() {
           calls.add(call.method);
           if (call.method == 'start') status['running'] = true;
           if (call.method == 'stop') status['running'] = false;
+          if (call.method == 'saveSettings') {
+            final values = call.arguments as Map<Object?, Object?>;
+            if ((values['sittingThresholdMinutes']! as int) < 15) {
+              throw PlatformException(
+                code: 'INVALID_SETTING',
+                message: 'Sitting threshold must be 15–180 minutes.',
+              );
+            }
+            saved = values;
+          }
+          if (call.method == 'settings') return settings;
           return call.method == 'status' ? status : null;
         });
   });
@@ -82,5 +102,58 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav-move-nudge')));
     await tester.pumpAndSettle();
     expect(find.byType(MoveNudgePage), findsOneWidget);
+  });
+
+  Finder setting(String key) => find.byKey(ValueKey('move-nudge-setting-$key'));
+
+  testWidgets('shows the saved sitting settings', (tester) async {
+    await show(tester);
+    expect(
+      tester
+          .widget<TextField>(setting('sittingThresholdMinutes'))
+          .controller!
+          .text,
+      '45',
+    );
+    expect(
+      tester.widget<TextField>(setting('resetWalkSteps')).controller!.text,
+      '250',
+    );
+  });
+
+  testWidgets('saving sends every sitting setting as a number', (tester) async {
+    await show(tester);
+    await tester.enterText(setting('sittingThresholdMinutes'), '30');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('move-nudge-save')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('move-nudge-save')));
+    await tester.pumpAndSettle();
+    expect(saved, {
+      'sittingThresholdMinutes': 30,
+      'sittingStepLimit': 100,
+      'resetWalkSteps': 250,
+      'resetWalkWindowMinutes': 5,
+    });
+    expect(find.text('Saved. Used from the next check.'), findsOneWidget);
+  });
+
+  testWidgets('a value out of range shows why it was refused', (tester) async {
+    await show(tester);
+    await tester.enterText(setting('sittingThresholdMinutes'), '5');
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('move-nudge-save')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const ValueKey('move-nudge-save')));
+    await tester.pumpAndSettle();
+    expect(saved, isNull);
+    expect(
+      find.text('Sitting threshold must be 15–180 minutes.'),
+      findsOneWidget,
+    );
   });
 }

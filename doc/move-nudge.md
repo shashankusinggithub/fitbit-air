@@ -49,7 +49,8 @@ comment. Upstream docs and copy are deliberately not edited.
 
 `nav-move-nudge` (AppBar button), and on the page `move-nudge-status`,
 `move-nudge-connect`, `move-nudge-start`, `move-nudge-stop`,
-`move-nudge-test`, `move-nudge-background`; covered by
+`move-nudge-test`, `move-nudge-background`, `move-nudge-setting-<key>`
+(the four sitting settings), `move-nudge-save`; covered by
 `example/test/move_nudge_page_test.dart`.
 
 ## Build

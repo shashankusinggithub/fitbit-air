@@ -31,7 +31,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import movenudge.engine.Decision
 import movenudge.engine.NudgeEngine
-import movenudge.engine.Settings
 import movenudge.engine.State
 import org.json.JSONObject
 import java.time.Instant
@@ -95,7 +94,7 @@ class NudgeService : Service() {
     private fun pollOnce() {
         val now = Instant.now()
         val status = try {
-            val settings = Settings()
+            val settings = SedentarySettings.load(this)
             // Long enough to see the reset walk that started the current sitting streak.
             val lookback = maxOf(MIN_LOOKBACK, settings.sittingThreshold * 2)
             val snapshot = GoogleHealth.snapshot(this, since = now.minus(lookback.toJavaDuration()))

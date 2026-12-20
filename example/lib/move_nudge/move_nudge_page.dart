@@ -28,6 +28,14 @@ class MoveNudgePage extends StatefulWidget {
   State<MoveNudgePage> createState() => _MoveNudgePageState();
 }
 
+/// The editable sitting settings: channel key, label and unit.
+const _settingFields = [
+  ('sittingThresholdMinutes', 'Nudge after sitting', 'min'),
+  ('sittingStepLimit', 'Counts as sitting below', 'steps'),
+  ('resetWalkSteps', 'A walk resets it at', 'steps'),
+  ('resetWalkWindowMinutes', 'Within', 'min'),
+];
+
 class _MoveNudgePageState extends State<MoveNudgePage>
     with WidgetsBindingObserver {
   static const _channel = MethodChannel('move_nudge');
@@ -37,18 +45,58 @@ class _MoveNudgePageState extends State<MoveNudgePage>
   String? _connection;
   bool _backgroundAllowed = true;
   String? _error;
+  final _settings = {
+    for (final (key, _, _) in _settingFields) key: TextEditingController(),
+  };
+  String? _settingsMessage;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refresh());
+    unawaited(_loadSettings());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final controller in _settings.values) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final values = await _channel.invokeMapMethod<String, int>('settings');
+      if (!mounted || values == null) return;
+      setState(() {
+        values.forEach((key, value) => _settings[key]?.text = '$value');
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _settingsMessage = error.message);
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    final values = <String, int>{};
+    for (final (key, label, _) in _settingFields) {
+      final value = int.tryParse(_settings[key]!.text.trim());
+      if (value == null) {
+        setState(() => _settingsMessage = '$label needs a whole number.');
+        return;
+      }
+      values[key] = value;
+    }
+    try {
+      await _channel.invokeMethod<void>('saveSettings', values);
+      if (mounted) {
+        setState(() => _settingsMessage = 'Saved. Used from the next check.');
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _settingsMessage = error.message);
+    }
   }
 
   /// Back from Google's consent screen or the battery dialog: show the outcome.
@@ -139,6 +187,33 @@ class _MoveNudgePageState extends State<MoveNudgePage>
               child: const Text('Let it run in the background'),
             ),
           ],
+          const SizedBox(height: 32),
+          Text('Sitting', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          for (final (key, label, unit) in _settingFields)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TextField(
+                key: ValueKey('move-nudge-setting-$key'),
+                controller: _settings[key],
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: label,
+                  suffixText: unit,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+          if (_settingsMessage != null) ...[
+            Text(_settingsMessage!),
+            const SizedBox(height: 8),
+          ],
+          FilledButton(
+            key: const ValueKey('move-nudge-save'),
+            onPressed: _saveSettings,
+            child: const Text('Save sitting settings'),
+          ),
         ],
       ),
     );

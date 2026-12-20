@@ -15,7 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * The `move_nudge` channel behind the Flutter Move Nudge page:
- * `status`, `connect`, `start`, `stop`, `testNudge`, `allowBackground`.
+ * `status`, `settings`, `saveSettings`, `connect`, `start`, `stop`, `testNudge`, `allowBackground`.
  */
 object MoveNudgeChannel {
     const val NAME = "move_nudge"
@@ -34,6 +34,14 @@ object MoveNudgeChannel {
                     "connection" to ConnectActivity.status(app),
                     "backgroundAllowed" to backgroundAllowed(app),
                 ))
+                "settings" -> result.success(SedentarySettings.values(SedentarySettings.load(app)))
+                "saveSettings" -> try {
+                    val values = (call.arguments as Map<*, *>).entries.associate { (k, v) -> k as String to (v as Number).toInt() }
+                    SedentarySettings.save(app, values)
+                    result.success(null)
+                } catch (e: IllegalArgumentException) {
+                    result.error("INVALID_SETTING", e.message, null)
+                }
                 "connect" -> { ConnectActivity.start(context); result.success(null) }
                 "start" -> {
                     // Without it the status line and nudges are silently hidden on a fresh install.
