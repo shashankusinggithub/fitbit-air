@@ -52,6 +52,6 @@ class ConnectActivity : Activity() {
         /** The last connect outcome, for the Move Nudge page. */
         fun status(context: Context): String? = prefs(context).getString(KEY, null)
 
-        private fun prefs(context: Context) = context.getSharedPreferences("move_nudge", Context.MODE_PRIVATE)
+        private fun prefs(context: Context) = NudgeService.prefs(context)
     }
 }

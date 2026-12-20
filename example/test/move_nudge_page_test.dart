@@ -72,4 +72,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, contains('allowBackground'));
   });
+
+  testWidgets('the AppBar button opens the Move Nudge page', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(appBar: AppBar(actions: const [MoveNudgeButton()])),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('nav-move-nudge')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MoveNudgePage), findsOneWidget);
+  });
 }

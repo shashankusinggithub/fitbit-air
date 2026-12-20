@@ -1241,16 +1241,7 @@ class _DemoPageState extends State<DemoPage> with WidgetsBindingObserver {
                 ],
               ),
               actions: [
-                IconButton(
-                  key: const ValueKey('nav-move-nudge'),
-                  tooltip: 'Move Nudge',
-                  icon: const Icon(Icons.directions_walk),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const MoveNudgePage(),
-                    ),
-                  ),
-                ),
+                const MoveNudgeButton(),
                 IconButton(
                   key: const ValueKey('about-air-relay'),
                   tooltip: 'About Air Relay',

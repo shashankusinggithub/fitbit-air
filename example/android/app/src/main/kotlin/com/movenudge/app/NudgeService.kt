@@ -56,14 +56,13 @@ class NudgeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopped = true
-            saveRunning(this, false)
             alarmManager().cancel(pollIntent(this))
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
         createChannels(this)
-        saveRunning(this, true)
+        alive = true
         startForeground(
             STATUS_NOTIFICATION_ID,
             statusNotification(lastStatus ?: "Starting…"),
@@ -74,6 +73,7 @@ class NudgeService : Service() {
     }
 
     override fun onDestroy() {
+        alive = false
         scope.cancel()
         super.onDestroy()
     }
@@ -158,7 +158,6 @@ class NudgeService : Service() {
         private val MIN_LOOKBACK = 90.minutes
 
         private const val KEY_STATUS = "status"
-        private const val KEY_RUNNING = "running"
 
         @Volatile private var lastStatus: String? = null
         private val main = Handler(Looper.getMainLooper())
@@ -166,13 +165,12 @@ class NudgeService : Service() {
         /** The latest status line, also shown while the service is stopped. */
         fun status(context: Context): String? = prefs(context).getString(KEY_STATUS, null)
 
-        /** Whether the user started nudges and hasn't stopped them. */
-        fun running(context: Context): Boolean = prefs(context).getBoolean(KEY_RUNNING, false)
+        /** Whether the service is running in this process right now. */
+        @Volatile var alive = false
+            private set
 
-        private fun saveRunning(context: Context, running: Boolean) =
-            prefs(context).edit().putBoolean(KEY_RUNNING, running).apply()
-
-        private fun prefs(context: Context) = context.getSharedPreferences("move_nudge", Context.MODE_PRIVATE)
+        /** Move Nudge's own preferences (status line, connect outcome); the engine State lives apart. */
+        internal fun prefs(context: Context) = context.getSharedPreferences("move_nudge", Context.MODE_PRIVATE)
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, NudgeService::class.java))
@@ -185,8 +183,8 @@ class NudgeService : Service() {
         fun postSittingNudge(context: Context, sittingMinutes: Long) {
             createChannels(context)
             val notifications = context.getSystemService(NotificationManager::class.java)
-            // A fresh ID per nudge: Air Relay buzzes the band only once per notification key.
-            notifications.activeNotifications.filter { it.id != STATUS_NOTIFICATION_ID }.forEach { notifications.cancel(it.id) }
+            // One nudge on screen at a time; Air Relay's own notifications share this app and stay.
+            notifications.activeNotifications.filter { it.notification.channelId == NUDGE_CHANNEL }.forEach { notifications.cancel(it.id) }
             notifications.notify(
                 (System.currentTimeMillis() / 1000).toInt(),
                 Notification.Builder(context, NUDGE_CHANNEL)
@@ -202,6 +200,10 @@ class NudgeService : Service() {
 
         /** Best effort on the main thread: the notification is already shown if the band can't be reached. */
         private fun buzzBand(context: Context) {
+            // The poll's wake lock ends before the Bluetooth ring does; keep the CPU up until it reports.
+            val wakeLock = context.getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "movenudge:buzz")
+                .apply { acquire(BUZZ_WAKE_LOCK_MILLIS) }
             BandBuzz(
                 relayRunning = { CalendarRelayService.active != null },
                 viaRelay = { pulses, intensity, done ->
@@ -211,14 +213,31 @@ class NudgeService : Service() {
                 },
                 direct = { pulses, intensity, done ->
                     val band = FitbitAir(context)
-                    band.ring(HapticIntensity.fromWireValue(intensity), pulses = pulses) { result ->
+                    try {
+                        band.ring(HapticIntensity.fromWireValue(intensity), pulses = pulses) { result ->
+                            band.close()
+                            done(errorCode(result.exceptionOrNull()))
+                        }
+                    } catch (e: Exception) {
                         band.close()
-                        done(result.exceptionOrNull()?.let { (it as? FitbitAirException)?.code ?: it.javaClass.simpleName })
+                        done(errorCode(e))
                     }
                 },
                 later = { delay, task -> main.postDelayed(task, delay) },
-            ).buzz { error -> if (error != null) Log.w(TAG, "band buzz failed: $error") else Log.i(TAG, "band buzzed") }
+            ).buzz { error ->
+                if (wakeLock.isHeld) wakeLock.release()
+                if (error != null) Log.w(TAG, "band buzz failed: $error") else Log.i(TAG, "band buzzed")
+            }
         }
+
+        private fun errorCode(error: Throwable?): String? = when (error) {
+            null -> null
+            is FitbitAirException -> error.code
+            else -> error.javaClass.simpleName
+        }
+
+        /** Two tries of a ring plus the 5 s wait between them. */
+        private const val BUZZ_WAKE_LOCK_MILLIS = 60_000L
 
         fun stop(context: Context) {
             context.startService(Intent(context, NudgeService::class.java).setAction(ACTION_STOP))

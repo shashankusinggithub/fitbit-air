@@ -3,6 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Opens [MoveNudgePage]; Air Relay's AppBar shows it next to About.
+class MoveNudgeButton extends StatelessWidget {
+  const MoveNudgeButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('nav-move-nudge'),
+    tooltip: 'Move Nudge',
+    icon: const Icon(Icons.directions_walk),
+    onPressed: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const MoveNudgePage())),
+  );
+}
+
 /// Move Nudge: connect Google Health, start or stop sitting nudges, see the
 /// status line and send a test nudge. The work runs natively behind the
 /// `move_nudge` channel (`com.movenudge.app.MoveNudgeChannel`).

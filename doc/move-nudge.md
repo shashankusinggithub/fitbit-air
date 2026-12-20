@@ -12,7 +12,13 @@ and buzzes the Air. Decision record and spec live in the `move-nudge` project
   Health OAuth client is bound to this ID and the debug signing key).
 - **Network:** the app has the `INTERNET` permission, a deliberate departure
   from upstream's offline rule. Only Move Nudge's Google Health poll uses it;
-  Air Relay's own code still never touches the network.
+  Air Relay's own code still never touches the network. Upstream text left
+  unchanged (to keep merges clean) that is therefore untrue in this fork:
+  "No internet access" in `example/lib/demo/setup_page.dart` and
+  `about_page.dart`, `PRIVACY.md`, `README.md`, `doc/play-store.md`,
+  `android/core/README.md`, and the offline rule in `CLAUDE.md`.
+- **Play policy:** `USE_EXACT_ALARM` (polls every 3 minutes through Doze) is
+  restricted on Play to alarm and calendar apps. This fork is sideloaded only.
 - **New code** (no upstream file depends on it):
   - `engine/`: NudgeEngine and HealthSource, plain Kotlin (`:engine`).
   - `example/android/app/src/main/kotlin/com/movenudge/app/`: sign-in,
@@ -30,11 +36,21 @@ Small edits to merge carefully when pulling upstream:
 | `example/android/app/src/main/AndroidManifest.xml` | label; permissions; `NudgeService`, `ConnectActivity` |
 | `.../fitbit_air_example/MainActivity.kt` | registers the `move_nudge` channel |
 | `.../fitbit_air_example/CalendarRelayService.kt` | `nudgeRing()`, modelled on `findRing()` |
-| `example/lib/main.dart` | AppBar walk icon (`nav-move-nudge`); worker `ring` passes `pulses` |
+| `example/lib/main.dart` | `MoveNudgeButton` in the AppBar; worker `ring` passes `pulses` |
 
 Upstream's relay rule code is untouched. A nudge's own notification is never
 relayed because upstream already keeps the app's own package out of relay
 rules (`RelayAppSelection`, `RelayRuleStore.update`).
+
+Each hook is one contiguous block, marked "Move Nudge" where the file allows a
+comment. Upstream docs and copy are deliberately not edited.
+
+## Stable keys
+
+`nav-move-nudge` (AppBar button), and on the page `move-nudge-status`,
+`move-nudge-connect`, `move-nudge-start`, `move-nudge-stop`,
+`move-nudge-test`, `move-nudge-background`; covered by
+`example/test/move_nudge_page_test.dart`.
 
 ## Build
 
