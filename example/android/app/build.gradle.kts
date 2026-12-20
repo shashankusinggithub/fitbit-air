@@ -28,8 +28,9 @@ android {
 
 
     defaultConfig {
-        // Final: Play and GitHub releases share this ID; it can never change.
-        applicationId = "dev.airpulse.airrelay"
+        // Move Nudge fork (ADR 0001): its own ID, which the Google Health OAuth client is bound to.
+        // Upstream Air Relay: "dev.airpulse.airrelay".
+        applicationId = "com.movenudge.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -69,6 +70,11 @@ flutter {
 }
 
 dependencies {
+    // Move Nudge
+    implementation(project(":engine"))
+    implementation("com.google.android.gms:play-services-auth:21.5.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("androidx.annotation:annotation:1.9.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

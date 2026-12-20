@@ -775,6 +775,30 @@ class CalendarRelayService : Service() {
         })
     }
 
+    /**
+     * Move Nudge: rings [pulses] pulses at [intensity] through the worker, queued behind any alert.
+     * Reports BUSY (nothing sent) while the relay isn't listening or a call or Find my Air rings.
+     */
+    internal fun nudgeRing(pulses: Int, intensity: Int, completion: (RelayWorkerResult) -> Unit) {
+        val worker = channel
+        if (!ready || stopping || worker == null || findRinging || activeRing != null) {
+            completion(RelayWorkerResult("failed", "BUSY"))
+            return
+        }
+        begin()
+        fun finished(result: RelayWorkerResult) {
+            end()
+            completion(result)
+        }
+        worker.invokeMethod("ring", mapOf(
+            "intensity" to intensity, "gapMillis" to RING_GAP_MS, "maxMillis" to NUDGE_RING_MS, "pulses" to pulses,
+        ), object : MethodChannel.Result {
+            override fun success(result: Any?) = finished(RelayWorkerResult.decode(result))
+            override fun error(code: String, message: String?, details: Any?) = finished(RelayWorkerResult("failed", "WORKER_ERROR"))
+            override fun notImplemented() = finished(RelayWorkerResult("failed", "WORKER_UNAVAILABLE"))
+        })
+    }
+
     internal fun stopFindRing() {
         if (findRinging) channel?.invokeMethod("stopRing", null)
     }
@@ -843,6 +867,8 @@ class CalendarRelayService : Service() {
         private const val RING_MAX_MS = 45_000
         /** Find my Air rings for at most 30 s: the ring holds the Air, so Google Health waits. */
         const val FIND_RING_MS = 30_000
+        /** Move Nudge: the cap on a nudge ring; a few pulses end well before it. */
+        private const val NUDGE_RING_MS = 10_000
         private const val REMINDER_ALARM = "AirRelay:repeat"
         private var starting = false
         private var cancelStart = false

@@ -15,6 +15,7 @@ import android.provider.Settings
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        com.movenudge.app.MoveNudgeChannel.register(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fitbit_air_example/calendar")
             .setMethodCallHandler { call, result ->
                 try {

@@ -20,6 +20,7 @@ import 'demo/wrist_presence_card.dart';
 import 'demo/setup_page.dart';
 import 'demo/relay_operation_queue.dart';
 import 'demo/device_overview.dart';
+import 'move_nudge/move_nudge_page.dart';
 
 void main() {
   FitbitAir.registerLicenses();
@@ -109,6 +110,7 @@ Future<void> airCalendarRelay() async {
                 : HapticIntensity.fromWireValue(args['intensity'] as int),
             gap: Duration(milliseconds: args['gapMillis'] as int? ?? 800),
             maximum: Duration(milliseconds: args['maxMillis'] as int? ?? 45000),
+            pulses: args['pulses'] as int?,
           );
         });
         // The call ended before the ring could start: nothing was sent.
@@ -1239,6 +1241,16 @@ class _DemoPageState extends State<DemoPage> with WidgetsBindingObserver {
                 ],
               ),
               actions: [
+                IconButton(
+                  key: const ValueKey('nav-move-nudge'),
+                  tooltip: 'Move Nudge',
+                  icon: const Icon(Icons.directions_walk),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MoveNudgePage(),
+                    ),
+                  ),
+                ),
                 IconButton(
                   key: const ValueKey('about-air-relay'),
                   tooltip: 'About Air Relay',
